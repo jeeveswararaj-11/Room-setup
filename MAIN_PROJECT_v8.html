@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VisioNest AI — Interior Visualization Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Syne:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0A0F;
+  --surface:#12121A;
+  --surface2:#1C1C28;
+  --surface3:#242434;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.13);
+  --accent:#FF6B35;
+  --accent2:#FF9A5C;
+  --gold:#C9A84C;
+  --teal:#2DD4BF;
+  --violet:#7C3AED;
+  --text:#F0EDE8;
+  --text2:#A8A4A0;
+  --text3:#6B6760;
+  --radius:12px;
+  --radius-lg:20px;
+}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;cursor:none;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 15% 20%,rgba(124,58,237,0.08),transparent),radial-gradient(ellipse 50% 40% at 85% 80%,rgba(45,212,191,0.06),transparent);pointer-events:none;z-index:0;}
+
+/* CURSOR */
+#cur{position:fixed;width:8px;height:8px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s,background .2s;}
+#cur-trail{position:fixed;width:28px;height:28px;border:1px solid rgba(255,107,53,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:left .1s ease,top .1s ease;}
+
+/* SCANLINE OVERLAY */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);pointer-events:none;z-index:1;}
+
+/* SIDEBAR NAV */
+.sidebar{position:fixed;left:0;top:0;width:72px;height:100vh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:1.5rem 0;z-index:50;gap:0.5rem;}
+.logo-mark{width:40px;height:40px;background:linear-gradient(135deg,var(--accent),var(--gold));border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-weight:700;font-size:1rem;color:white;margin-bottom:2rem;flex-shrink:0;}
+.nav-icon{width:44px;height:44px;border-radius:10px;border:none;background:transparent;color:var(--text3);display:flex;align-items:center;justify-content:center;font-size:1.1rem;transition:background .2s,color .2s;cursor:none;position:relative;}
+.nav-icon:hover,.nav-icon.active{background:var(--surface2);color:var(--accent);}
+.nav-icon.active::before{content:'';position:absolute;left:-1px;top:50%;transform:translateY(-50%);width:3px;height:20px;background:var(--accent);border-radius:0 3px 3px 0;}
+.nav-tip{position:absolute;left:60px;background:var(--surface3);color:var(--text);font-size:.72rem;padding:.3rem .8rem;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;border:1px solid var(--border2);}
+.nav-icon:hover .nav-tip{opacity:1;}
+.sidebar-bottom{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:.5rem;}
+
+/* MAIN */
+main{margin-left:72px;min-height:100vh;position:relative;z-index:2;}
+.page{display:none;animation:fadeUp .4s ease;}
+.page.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* TOP BAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:1.2rem 2rem;border-bottom:1px solid var(--border);background:rgba(10,10,15,0.8);backdrop-filter:blur(20px);position:sticky;top:0;z-index:40;}
+.page-title{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:400;}
+.page-title span{color:var(--accent);font-style:italic;}
+.topbar-actions{display:flex;gap:.8rem;align-items:center;}
+.chip{background:var(--surface2);border:1px solid var(--border2);padding:.4rem 1rem;border-radius:2rem;font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;cursor:none;transition:background .2s,border-color .2s;color:var(--text2);}
+.chip:hover{background:var(--surface3);border-color:var(--accent);color:var(--accent);}
+.chip.primary{background:var(--accent);border-color:var(--accent);color:white;}
+.chip.primary:hover{background:#e55a28;}
+
+/* ════════════════ UPLOAD / SCAN PAGE ════════════════ */
+.upload-page{padding:2rem;}
+.hero-upload{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem;}
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:3rem 2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:var(--surface);transition:border-color .3s,background .3s;position:relative;overflow:hidden;min-height:280px;}
+.drop-zone:hover{border-color:var(--accent);background:var(--surface2);}
+.drop-zone.drag-over{border-color:var(--teal);background:rgba(45,212,191,0.05);}
+.drop-icon{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,rgba(255,107,53,.2),rgba(201,168,76,.2));display:flex;align-items:center;justify-content:center;font-size:1.8rem;}
+.drop-title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:400;text-align:center;}
+.drop-sub{font-size:.78rem;color:var(--text2);text-align:center;line-height:1.6;}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:none;}
+.upload-preview{position:relative;border-radius:var(--radius-lg);overflow:hidden;background:var(--surface);}
+.upload-preview img{width:100%;height:100%;object-fit:cover;display:block;}
+.upload-preview .preview-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(10,10,15,.9) 0%,transparent 50%);display:flex;flex-direction:column;justify-content:flex-end;padding:1.5rem;}
+.preview-tag{display:inline-flex;align-items:center;gap:.4rem;background:rgba(45,212,191,.15);border:1px solid rgba(45,212,191,.3);padding:.3rem .8rem;border-radius:2rem;font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-bottom:.5rem;width:fit-content;}
+.preview-name{font-family:'Playfair Display',serif;font-size:1.1rem;}
+
+/* ROOM PRESETS */
+.section-label{font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;color:var(--text3);font-weight:600;margin-bottom:1rem;}
+.preset-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.8rem;margin-bottom:2rem;}
+.preset-card{border-radius:var(--radius);overflow:hidden;background:var(--surface);border:2px solid transparent;transition:border-color .2s,transform .2s;cursor:none;}
+.preset-card:hover{transform:translateY(-3px);}
+.preset-card.selected{border-color:var(--accent);}
+.preset-vis{height:90px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;position:relative;}
+.preset-name{padding:.5rem;font-size:.7rem;font-weight:600;text-align:center;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);}
+.preset-card.selected .preset-name{color:var(--accent);}
+
+/* LAYOUT GRID EDITOR */
+.layout-editor{display:grid;grid-template-columns:1fr 320px;gap:1.5rem;}
+.canvas-area{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);overflow:hidden;position:relative;}
+.canvas-header{padding:1rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.canvas-label{font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;gap:.5rem;}
+.canvas-label::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--teal);}
+#roomCanvas{display:block;width:100%;cursor:none;}
+.panel-right{display:flex;flex-direction:column;gap:1rem;}
+.control-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:1.2rem;}
+.ctrl-label{font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);font-weight:600;margin-bottom:.8rem;}
+.style-pills{display:flex;flex-wrap:wrap;gap:.5rem;}
+.style-pill{background:var(--surface2);border:1px solid var(--border2);padding:.4rem .9rem;border-radius:2rem;font-size:.72rem;font-weight:600;letter-spacing:.06em;cursor:none;transition:all .2s;color:var(--text2);}
+.style-pill:hover{border-color:var(--accent);color:var(--accent);}
+.style-pill.active{background:var(--accent);border-color:var(--accent);color:white;}
+.color-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem;}
+.color-swatch{width:100%;aspect-ratio:1;border-radius:6px;border:2px solid transparent;transition:transform .2s,border-color .2s;cursor:none;}
+.color-swatch:hover{transform:scale(1.12);}
+.color-swatch.active{border-color:white;}
+.slider-row{display:flex;align-items:center;gap:.8rem;margin-bottom:.5rem;}
+.slider-row label{font-size:.72rem;color:var(--text2);min-width:80px;}
+.slider-row input[type=range]{flex:1;appearance:none;height:3px;border-radius:2px;background:var(--surface3);outline:none;}
+.slider-row input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:none;}
+.val-tag{font-size:.72rem;color:var(--accent);min-width:32px;text-align:right;font-weight:600;}
+.furniture-list{display:flex;flex-direction:column;gap:.5rem;max-height:200px;overflow-y:auto;}
+.furniture-item{display:flex;align-items:center;gap:.8rem;padding:.5rem .8rem;border-radius:8px;background:var(--surface2);border:1px solid transparent;cursor:none;transition:border-color .2s;}
+.furniture-item:hover{border-color:var(--accent);}
+.furniture-item.dragging{border-color:var(--teal);background:rgba(45,212,191,.08);}
+.furn-icon{font-size:1.2rem;width:28px;text-align:center;}
+.furn-name{font-size:.78rem;flex:1;}
+.furn-add{background:var(--accent);border:none;color:white;width:22px;height:22px;border-radius:50%;font-size:.8rem;display:flex;align-items:center;justify-content:center;cursor:none;transition:background .2s;}
+.furn-add:hover{background:#e55a28;}
+.furn-rm{background:var(--surface3);border:none;color:var(--text2);width:22px;height:22px;border-radius:50%;font-size:.9rem;display:flex;align-items:center;justify-content:center;cursor:none;}
+
+/* ════════════ AI SUGGESTIONS PAGE ════════════ */
+.ai-page{padding:2rem;}
+.ai-hero{background:linear-gradient(135deg,var(--surface) 0%,var(--surface2) 100%);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2.5rem;margin-bottom:2rem;position:relative;overflow:hidden;}
+.ai-hero::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;background:radial-gradient(circle,rgba(124,58,237,.25),transparent 70%);border-radius:50%;}
+.ai-hero::after{content:'';position:absolute;bottom:-40px;left:30%;width:150px;height:150px;background:radial-gradient(circle,rgba(45,212,191,.15),transparent 70%);border-radius:50%;}
+.ai-badge{display:inline-flex;align-items:center;gap:.5rem;background:rgba(124,58,237,.15);border:1px solid rgba(124,58,237,.3);padding:.35rem .9rem;border-radius:2rem;font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#A78BFA;margin-bottom:1rem;}
+.ai-badge::before{content:'';width:6px;height:6px;background:#A78BFA;border-radius:50%;animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.ai-title{font-family:'Playfair Display',serif;font-size:2rem;font-weight:400;margin-bottom:.8rem;line-height:1.2;}
+.ai-title em{font-style:italic;color:var(--teal);}
+.ai-prompt-row{display:flex;gap:.8rem;margin-top:1.5rem;}
+.ai-input{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border2);border-radius:10px;padding:.8rem 1.2rem;color:var(--text);font-family:'Syne',sans-serif;font-size:.85rem;outline:none;transition:border-color .2s;}
+.ai-input:focus{border-color:var(--accent);}
+.ai-input::placeholder{color:var(--text3);}
+.gen-btn{background:linear-gradient(135deg,var(--accent),var(--gold));border:none;border-radius:10px;padding:.8rem 1.5rem;color:white;font-family:'Syne',sans-serif;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:none;transition:opacity .2s,transform .2s;white-space:nowrap;}
+.gen-btn:hover{opacity:.9;transform:translateY(-1px);}
+.gen-btn:active{transform:scale(.98);}
+
+/* STYLE CARDS */
+.styles-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:2rem;}
+.style-card{border-radius:var(--radius-lg);overflow:hidden;background:var(--surface);border:2px solid transparent;cursor:none;transition:border-color .3s,transform .3s;position:relative;}
+.style-card:hover{transform:translateY(-4px);border-color:var(--border2);}
+.style-card.selected{border-color:var(--accent);}
+.style-card-vis{height:160px;position:relative;overflow:hidden;}
+.style-badge{position:absolute;top:.8rem;left:.8rem;background:rgba(0,0,0,.5);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);padding:.3rem .8rem;border-radius:2rem;font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:white;}
+.style-match{position:absolute;top:.8rem;right:.8rem;background:var(--teal);color:#0A0A0F;padding:.25rem .6rem;border-radius:2rem;font-size:.65rem;font-weight:800;}
+.style-info{padding:1rem 1.2rem;}
+.style-name{font-family:'Playfair Display',serif;font-size:1.05rem;margin-bottom:.3rem;}
+.style-desc{font-size:.75rem;color:var(--text2);line-height:1.5;}
+.style-tags{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem;}
+.s-tag{background:var(--surface2);padding:.2rem .6rem;border-radius:2rem;font-size:.65rem;color:var(--text3);}
+
+/* AI RESPONSE STREAM */
+.ai-response{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;margin-top:1rem;display:none;animation:fadeUp .4s ease;}
+.ai-response.show{display:block;}
+.ai-response-text{font-size:.88rem;line-height:1.8;color:var(--text2);}
+.ai-response-text strong{color:var(--text);font-weight:600;}
+.loading-dots span{display:inline-block;width:6px;height:6px;background:var(--accent);border-radius:50%;margin:0 2px;animation:dot .8s infinite;}
+.loading-dots span:nth-child(2){animation-delay:.15s;}
+.loading-dots span:nth-child(3){animation-delay:.3s;}
+@keyframes dot{0%,80%,100%{transform:scale(.5);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+/* ════════════ 2D/3D VIZ PAGE ════════════ */
+.viz-page{padding:2rem;}
+.viz-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:1.5rem;}
+.viz-tab{background:none;border:none;padding:.8rem 1.5rem;font-family:'Syne',sans-serif;font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);cursor:none;border-bottom:2px solid transparent;transition:color .2s,border-color .2s;margin-bottom:-1px;}
+.viz-tab:hover{color:var(--text);}
+.viz-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.viz-content{display:none;}
+.viz-content.active{display:block;animation:fadeUp .3s ease;}
+.big-canvas{border-radius:var(--radius-lg);overflow:hidden;background:var(--surface);border:1px solid var(--border);margin-bottom:1rem;position:relative;}
+#viz2d,#viz3d{display:block;width:100%;}
+.viz-controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;}
+.viz-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:.5rem 1rem;font-family:'Syne',sans-serif;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);cursor:none;transition:all .2s;}
+.viz-btn:hover{border-color:var(--accent);color:var(--accent);}
+.viz-btn.active{background:var(--accent);border-color:var(--accent);color:white;}
+
+/* ════════════ COMPARISON PAGE ════════════ */
+.compare-page{padding:2rem;}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:2rem;}
+.compare-room{border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);background:var(--surface);position:relative;}
+.compare-label{position:absolute;top:1rem;left:1rem;background:rgba(0,0,0,.6);backdrop-filter:blur(10px);padding:.3rem .8rem;border-radius:2rem;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;z-index:2;}
+#compareCanvas1,#compareCanvas2{display:block;width:100%;}
+.diff-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem;margin-bottom:1rem;}
+.diff-row{display:flex;align-items:center;gap:1rem;margin-bottom:.8rem;}
+.diff-name{font-size:.75rem;color:var(--text2);min-width:100px;}
+.diff-track{flex:1;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;display:flex;}
+.diff-fill-a{height:100%;background:var(--accent);border-radius:3px 0 0 3px;transition:width .5s ease;}
+.diff-fill-b{height:100%;background:var(--teal);border-radius:0 3px 3px 0;transition:width .5s ease;}
+.diff-vals{display:flex;gap:.5rem;}
+.diff-v{font-size:.72rem;font-weight:600;}
+.diff-v.a{color:var(--accent);}
+.diff-v.b{color:var(--teal);}
+
+/* ════════════ STATS / COST ESTIMATOR ════════════ */
+.cost-page{padding:2rem;}
+.cost-hero{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;margin-bottom:2rem;}
+.cost-chart-area{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;}
+.stat-cards{display:flex;flex-direction:column;gap:1rem;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent);}
+.stat-num{font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;line-height:1;}
+.stat-lbl{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-top:.3rem;}
+.stat-delta{font-size:.72rem;color:var(--teal);font-weight:600;margin-top:.2rem;}
+.cost-table{width:100%;border-collapse:collapse;}
+.cost-table th{font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);padding:.7rem 1rem;text-align:left;border-bottom:1px solid var(--border);}
+.cost-table td{padding:.8rem 1rem;font-size:.82rem;border-bottom:1px solid var(--border);color:var(--text2);}
+.cost-table tr:hover td{background:var(--surface2);}
+.cost-table .cat-name{color:var(--text);font-weight:600;}
+.cost-table .cat-price{color:var(--accent);font-weight:700;}
+.progress-bar-cost{height:4px;background:var(--surface3);border-radius:2px;margin-top:.3rem;overflow:hidden;}
+.progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .8s ease;}
+
+/* ════════════ SHARED ════════════ */
+.section-heading{font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:400;margin-bottom:.3rem;}
+.section-heading em{font-style:italic;color:var(--accent);}
+.section-sub{font-size:.8rem;color:var(--text3);margin-bottom:1.5rem;}
+.tag-row{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem;}
+.tag{background:var(--surface2);padding:.25rem .7rem;border-radius:2rem;font-size:.68rem;color:var(--text3);border:1px solid var(--border);}
+.divider{border:none;border-top:1px solid var(--border);margin:1.5rem 0;}
+.flex-row{display:flex;align-items:center;gap:1rem;}
+.spacer{flex:1;}
+
+/* FLOATING HINTS */
+.hint-bubble{position:fixed;bottom:2rem;right:2rem;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);padding:1rem 1.2rem;max-width:260px;font-size:.78rem;color:var(--text2);line-height:1.5;animation:float 4s ease-in-out infinite;z-index:30;}
+.hint-bubble strong{color:var(--teal);display:block;margin-bottom:.2rem;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* TOAST */
+.toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:.7rem 1.5rem;border-radius:2rem;font-size:.78rem;font-weight:600;z-index:200;transition:transform .3s ease;white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:3px;}
+
+/* CANVAS placeholder */
+.room-placeholder{display:flex;align-items:center;justify-content:center;height:340px;flex-direction:column;gap:.8rem;color:var(--text3);}
+.room-placeholder svg{opacity:.2;}
+
+@media(max-width:900px){
+  .sidebar{width:56px;}
+  main{margin-left:56px;}
+  .styles-grid{grid-template-columns:1fr 1fr;}
+  .hero-upload{grid-template-columns:1fr;}
+  .compare-grid{grid-template-columns:1fr;}
+  .cost-hero{grid-template-columns:1fr;}
+  .layout-editor{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<div id="cur"></div>
+<div id="cur-trail"></div>
+<div class="toast" id="toast"></div>
+
+<!-- HINT BUBBLE -->
+<div class="hint-bubble" id="hintBubble">
+  <strong>✦ AI Tip</strong>
+  Upload a room photo or select a layout preset to begin your interior visualization journey.
+</div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="logo-mark">V</div>
+
+  <button class="nav-icon active" onclick="showPage('upload')" title="">
+    🏠
+    <span class="nav-tip">Room Setup</span>
+  </button>
+  <button class="nav-icon" onclick="showPage('ai')" title="">
+    🤖
+    <span class="nav-tip">AI Styles</span>
+  </button>
+  <button class="nav-icon" onclick="showPage('viz')" title="">
+    🎨
+    <span class="nav-tip">Visualize</span>
+  </button>
+  <button class="nav-icon" onclick="showPage('compare')" title="">
+    ⚖️
+    <span class="nav-tip">Compare</span>
+  </button>
+  <button class="nav-icon" onclick="showPage('cost')" title="">
+    💡
+    <span class="nav-tip">Cost Est.</span>
+  </button>
+
+  <div class="sidebar-bottom">
+    <button class="nav-icon" onclick="resetAll()">
+      ↺
+      <span class="nav-tip">Reset</span>
+    </button>
+    <button class="nav-icon" onclick="exportDesign()">
+      ⬇
+      <span class="nav-tip">Export</span>
+    </button>
+  </div>
+</aside>
+
+<main>
+
+<!-- ═══════════════════════════════════
+     PAGE 1 — ROOM SETUP & UPLOAD
+═══════════════════════════════════ -->
+<div class="page active" id="page-upload">
+  <div class="topbar">
+    <div class="page-title">Room <span>Setup</span></div>
+    <div class="topbar-actions">
+      <div class="chip">Step 1 of 5</div>
+      <button class="chip primary" onclick="showPage('ai');showToast('Room configured ✓')">Next: AI Styles →</button>
+    </div>
+  </div>
+
+  <div class="upload-page">
+
+    <div class="hero-upload">
+      <!-- DROP ZONE -->
+      <div class="drop-zone" id="dropZone">
+        <input type="file" accept="image/*" onchange="handleFile(event)"/>
+        <div class="drop-icon">📸</div>
+        <p class="drop-title">Upload Room Image</p>
+        <p class="drop-sub">Drop your room photo here or click to browse.<br/>Supports JPG, PNG, HEIC up to 20MB</p>
+        <div class="chip" style="margin-top:.5rem">Or use sample room →</div>
+      </div>
+
+      <!-- UPLOAD PREVIEW / OR DEMO ROOM -->
+      <div id="previewArea" class="drop-zone" style="padding:0;border-style:solid;border-color:var(--border);">
+        <canvas id="roomCanvas" width="600" height="340" style="width:100%;display:block;"></canvas>
+        <div style="position:absolute;bottom:.8rem;left:.8rem;right:.8rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+          <div class="preview-tag">✓ Room Detected</div>
+          <div class="preview-tag" style="background:rgba(201,168,76,.15);border-color:rgba(201,168,76,.3);color:var(--gold);">AI Ready</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROOM TYPE PRESETS -->
+    <p class="section-label">Select Room Type</p>
+    <div class="preset-grid">
+      <div class="preset-card selected" onclick="selectPreset(this,'Living Room','🛋️','#1E3A2F')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#1E3A2F,#2D5A42)">🛋️</div>
+        <div class="preset-name">Living Room</div>
+      </div>
+      <div class="preset-card" onclick="selectPreset(this,'Bedroom','🛏️','#2A1E3A')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#2A1E3A,#3D2D5A)">🛏️</div>
+        <div class="preset-name">Bedroom</div>
+      </div>
+      <div class="preset-card" onclick="selectPreset(this,'Kitchen','🍳','#3A2A1E')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#3A2A1E,#5A3D2D)">🍳</div>
+        <div class="preset-name">Kitchen</div>
+      </div>
+      <div class="preset-card" onclick="selectPreset(this,'Dining','🍽️','#1E2A3A')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#1E2A3A,#2D3D5A)">🍽️</div>
+        <div class="preset-name">Dining</div>
+      </div>
+      <div class="preset-card" onclick="selectPreset(this,'Study','📚','#2A3A1E')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#2A3A1E,#3D5A2D)">📚</div>
+        <div class="preset-name">Study</div>
+      </div>
+      <div class="preset-card" onclick="selectPreset(this,'Bathroom','🛁','#1E3A3A')">
+        <div class="preset-vis" style="background:linear-gradient(135deg,#1E3A3A,#2D5A5A)">🛁</div>
+        <div class="preset-name">Bathroom</div>
+      </div>
+    </div>
+
+    <!-- LAYOUT + CUSTOMIZER -->
+    <div class="layout-editor">
+      <div class="canvas-area">
+        <div class="canvas-header">
+          <span class="canvas-label">2D Layout Builder</span>
+          <div style="display:flex;gap:.5rem;">
+            <button class="chip" onclick="addFurnToCanvas()">+ Add Furniture</button>
+            <button class="chip" onclick="clearCanvas()">Clear</button>
+          </div>
+        </div>
+        <canvas id="layoutCanvas" width="680" height="340" style="width:100%;display:block;"></canvas>
+      </div>
+
+      <div class="panel-right">
+        <!-- STYLE -->
+        <div class="control-card">
+          <p class="ctrl-label">Decor Style</p>
+          <div class="style-pills">
+            <button class="style-pill active" onclick="setStyle(this,'modern')">Modern</button>
+            <button class="style-pill" onclick="setStyle(this,'minimal')">Minimal</button>
+            <button class="style-pill" onclick="setStyle(this,'traditional')">Traditional</button>
+            <button class="style-pill" onclick="setStyle(this,'japandi')">Japandi</button>
+            <button class="style-pill" onclick="setStyle(this,'boho')">Boho</button>
+            <button class="style-pill" onclick="setStyle(this,'luxe')">Luxe</button>
+          </div>
+        </div>
+
+        <!-- COLOR PALETTE -->
+        <div class="control-card">
+          <p class="ctrl-label">Wall Color</p>
+          <div class="color-grid" id="colorGrid">
+            <div class="color-swatch active" style="background:#E8DDD0" onclick="pickColor(this,'#E8DDD0')"></div>
+            <div class="color-swatch" style="background:#D0DCE8" onclick="pickColor(this,'#D0DCE8')"></div>
+            <div class="color-swatch" style="background:#D8E8D4" onclick="pickColor(this,'#D8E8D4')"></div>
+            <div class="color-swatch" style="background:#E8D4D8" onclick="pickColor(this,'#E8D4D8')"></div>
+            <div class="color-swatch" style="background:#2C2C3C" onclick="pickColor(this,'#2C2C3C')"></div>
+            <div class="color-swatch" style="background:#3A2A1E" onclick="pickColor(this,'#3A2A1E')"></div>
+            <div class="color-swatch" style="background:#F5F0E8" onclick="pickColor(this,'#F5F0E8')"></div>
+            <div class="color-swatch" style="background:#4A6B5A" onclick="pickColor(this,'#4A6B5A')"></div>
+            <div class="color-swatch" style="background:#8B7355" onclick="pickColor(this,'#8B7355')"></div>
+            <div class="color-swatch" style="background:#1E2A3A" onclick="pickColor(this,'#1E2A3A')"></div>
+            <div class="color-swatch" style="background:#C4A882" onclick="pickColor(this,'#C4A882')"></div>
+            <div class="color-swatch" style="background:#E0C9A0" onclick="pickColor(this,'#E0C9A0')"></div>
+          </div>
+        </div>
+
+        <!-- SLIDERS -->
+        <div class="control-card">
+          <p class="ctrl-label">Adjustments</p>
+          <div class="slider-row">
+            <label>Brightness</label>
+            <input type="range" min="0" max="100" value="60" oninput="updateSlider(this,'brightness')"/>
+            <span class="val-tag" id="brightness-val">60</span>
+          </div>
+          <div class="slider-row">
+            <label>Warmth</label>
+            <input type="range" min="0" max="100" value="45" oninput="updateSlider(this,'warmth')"/>
+            <span class="val-tag" id="warmth-val">45</span>
+          </div>
+          <div class="slider-row">
+            <label>Contrast</label>
+            <input type="range" min="0" max="100" value="50" oninput="updateSlider(this,'contrast')"/>
+            <span class="val-tag" id="contrast-val">50</span>
+          </div>
+        </div>
+
+        <!-- FURNITURE LIST -->
+        <div class="control-card">
+          <p class="ctrl-label">Furniture Items</p>
+          <div class="furniture-list" id="furnList">
+            <div class="furniture-item"><span class="furn-icon">🛋️</span><span class="furn-name">3-Seat Sofa</span><button class="furn-rm" onclick="removeFurn(this)">−</button></div>
+            <div class="furniture-item"><span class="furn-icon">🪑</span><span class="furn-name">Accent Chair</span><button class="furn-rm" onclick="removeFurn(this)">−</button></div>
+            <div class="furniture-item"><span class="furn-icon">☕</span><span class="furn-name">Coffee Table</span><button class="furn-rm" onclick="removeFurn(this)">−</button></div>
+            <div class="furniture-item"><span class="furn-icon">📺</span><span class="furn-name">TV Unit</span><button class="furn-rm" onclick="removeFurn(this)">−</button></div>
+          </div>
+          <div style="margin-top:.8rem;display:flex;flex-wrap:wrap;gap:.4rem;">
+            <button class="chip" onclick="addFurniture('🪴','Floor Plant')">+ Plant</button>
+            <button class="chip" onclick="addFurniture('🖼️','Wall Art')">+ Art</button>
+            <button class="chip" onclick="addFurniture('💡','Floor Lamp')">+ Lamp</button>
+            <button class="chip" onclick="addFurniture('📚','Bookshelf')">+ Shelf</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PAGE 2 — AI STYLE SUGGESTIONS
+═══════════════════════════════════ -->
+<div class="page" id="page-ai">
+  <div class="topbar">
+    <div class="page-title">AI <span>Style Engine</span></div>
+    <div class="topbar-actions">
+      <div class="chip">Step 2 of 5</div>
+      <button class="chip primary" onclick="showPage('viz')">Next: Visualize →</button>
+    </div>
+  </div>
+
+  <div class="ai-page">
+    <div class="ai-hero">
+      <div class="ai-badge">✦ Powered by Claude AI</div>
+      <h1 class="ai-title">Your interior, <em>reimagined.</em></h1>
+      <p style="color:var(--text2);font-size:.88rem;line-height:1.6;max-width:540px;">Describe your vision in natural language and our AI will suggest curated decor styles, color palettes, furniture arrangements, and mood boards tailored to your space.</p>
+      <div class="ai-prompt-row">
+        <input class="ai-input" id="aiPromptInput" placeholder="e.g. I want a warm, cozy living room with natural light and vintage touches..." value=""/>
+        <button class="gen-btn" onclick="generateAISuggestion()">✦ Generate</button>
+      </div>
+    </div>
+
+    <!-- AI RESPONSE AREA -->
+    <div class="ai-response" id="aiResponse">
+      <div class="flex-row" style="margin-bottom:1rem;">
+        <div class="ai-badge">AI Analysis</div>
+      </div>
+      <div class="ai-response-text" id="aiResponseText"></div>
+    </div>
+
+    <div class="flex-row" style="margin-bottom:1rem;">
+      <h2 class="section-heading">Suggested <em>Styles</em></h2>
+      <div class="spacer"></div>
+      <button class="chip" onclick="generateAISuggestion(true)">✦ Refresh Suggestions</button>
+    </div>
+    <p class="section-sub">AI-curated based on your room dimensions and uploaded image</p>
+
+    <div class="styles-grid" id="stylesGrid">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- PALETTE SUGGESTIONS -->
+    <hr class="divider"/>
+    <h2 class="section-heading" style="margin-bottom:1rem;">Color <em>Palettes</em></h2>
+    <div id="paletteRow" style="display:flex;gap:1rem;flex-wrap:wrap;"></div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PAGE 3 — 2D / 3D VISUALIZATION
+═══════════════════════════════════ -->
+<div class="page" id="page-viz">
+  <div class="topbar">
+    <div class="page-title">Interior <span>Visualizer</span></div>
+    <div class="topbar-actions">
+      <div class="chip">Step 3 of 5</div>
+      <button class="chip primary" onclick="showPage('compare')">Next: Compare →</button>
+    </div>
+  </div>
+
+  <div class="viz-page">
+    <div class="viz-tabs">
+      <button class="viz-tab active" onclick="switchVizTab(this,'2d')">2D Floor Plan</button>
+      <button class="viz-tab" onclick="switchVizTab(this,'3d')">3D Perspective</button>
+      <button class="viz-tab" onclick="switchVizTab(this,'render')">Realistic Render</button>
+      <button class="viz-tab" onclick="switchVizTab(this,'ar')">AR Preview</button>
+    </div>
+
+    <!-- 2D TAB -->
+    <div class="viz-content active" id="vtab-2d">
+      <div class="big-canvas">
+        <canvas id="viz2d" width="900" height="440"></canvas>
+      </div>
+      <div class="viz-controls">
+        <button class="viz-btn active" onclick="setView2d(this,'top')">Top View</button>
+        <button class="viz-btn" onclick="setView2d(this,'front')">Front View</button>
+        <button class="viz-btn" onclick="setView2d(this,'side')">Side View</button>
+        <div style="flex:1"></div>
+        <button class="viz-btn" onclick="zoom2d(1.2)">＋ Zoom</button>
+        <button class="viz-btn" onclick="zoom2d(0.8)">− Zoom</button>
+        <button class="viz-btn" onclick="exportViz()">⬇ Export PNG</button>
+      </div>
+    </div>
+
+    <!-- 3D TAB -->
+    <div class="viz-content" id="vtab-3d">
+      <div class="big-canvas">
+        <canvas id="viz3d" width="900" height="440"></canvas>
+      </div>
+      <div class="viz-controls">
+        <button class="viz-btn active" onclick="rotate3d(this,-30)">↺ Rotate Left</button>
+        <button class="viz-btn" onclick="rotate3d(this,30)">Rotate Right ↻</button>
+        <button class="viz-btn" onclick="tilt3d(-10)">Tilt Up</button>
+        <button class="viz-btn" onclick="tilt3d(10)">Tilt Down</button>
+        <div style="flex:1"></div>
+        <button class="viz-btn" onclick="toggle3dMode()">Toggle Wireframe</button>
+      </div>
+    </div>
+
+    <!-- RENDER TAB -->
+    <div class="viz-content" id="vtab-render">
+      <div class="big-canvas">
+        <canvas id="vizRender" width="900" height="440"></canvas>
+      </div>
+      <div class="viz-controls">
+        <button class="viz-btn active" onclick="setLighting('day')">☀️ Day Light</button>
+        <button class="viz-btn" onclick="setLighting('eve')">🌆 Evening</button>
+        <button class="viz-btn" onclick="setLighting('night')">🌙 Night</button>
+        <div style="flex:1"></div>
+        <button class="viz-btn" onclick="toggleShadows()">Toggle Shadows</button>
+      </div>
+    </div>
+
+    <!-- AR TAB -->
+    <div class="viz-content" id="vtab-ar">
+      <div class="big-canvas" style="height:440px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;">
+        <div style="font-size:4rem;opacity:.4;">📱</div>
+        <p style="color:var(--text3);font-size:.9rem;">AR Preview available on mobile devices</p>
+        <button class="chip primary" onclick="showToast('AR mode: Open on your mobile browser')">Launch AR →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PAGE 4 — BEFORE/AFTER COMPARE
+═══════════════════════════════════ -->
+<div class="page" id="page-compare">
+  <div class="topbar">
+    <div class="page-title">Before <span>&amp; After</span></div>
+    <div class="topbar-actions">
+      <div class="chip">Step 4 of 5</div>
+      <button class="chip primary" onclick="showPage('cost')">Next: Cost Est. →</button>
+    </div>
+  </div>
+
+  <div class="compare-page">
+    <div class="flex-row" style="margin-bottom:1.5rem;">
+      <div>
+        <h2 class="section-heading">Design <em>Comparison</em></h2>
+        <p class="section-sub" style="margin:0">Compare your original room with the AI-redesigned version</p>
+      </div>
+      <div class="spacer"></div>
+      <button class="chip" onclick="swapStyles()">⇄ Swap Styles</button>
+    </div>
+
+    <div class="compare-grid">
+      <div class="compare-room">
+        <span class="compare-label" style="color:var(--text2);">Before — Original</span>
+        <canvas id="compareCanvas1" width="600" height="360"></canvas>
+      </div>
+      <div class="compare-room">
+        <span class="compare-label" style="color:var(--accent);">After — AI Redesign</span>
+        <canvas id="compareCanvas2" width="600" height="360"></canvas>
+      </div>
+    </div>
+
+    <!-- METRIC COMPARISON -->
+    <div class="diff-bar">
+      <h3 style="font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);margin-bottom:1rem;">Design Metrics Comparison</h3>
+      <div id="diffMetrics"></div>
+      <div style="display:flex;gap:1.5rem;margin-top:.5rem;">
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--text3);"><div style="width:12px;height:4px;background:var(--accent);border-radius:2px;"></div>Before</div>
+        <div style="display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--text3);"><div style="width:12px;height:4px;background:var(--teal);border-radius:2px;"></div>After</div>
+      </div>
+    </div>
+
+    <!-- STYLE VARIANTS -->
+    <h3 style="font-family:'Playfair Display',serif;font-size:1.2rem;margin-bottom:1rem;">Try Different <em style="font-style:italic;color:var(--accent);">Styles</em></h3>
+    <div style="display:flex;gap:.8rem;flex-wrap:wrap;" id="compareStyles">
+      <button class="viz-btn active" onclick="compareSetStyle(this,'modern')">Modern</button>
+      <button class="viz-btn" onclick="compareSetStyle(this,'traditional')">Traditional</button>
+      <button class="viz-btn" onclick="compareSetStyle(this,'japandi')">Japandi</button>
+      <button class="viz-btn" onclick="compareSetStyle(this,'boho')">Boho</button>
+      <button class="viz-btn" onclick="compareSetStyle(this,'luxe')">Luxe</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PAGE 5 — COST ESTIMATOR
+═══════════════════════════════════ -->
+<div class="page" id="page-cost">
+  <div class="topbar">
+    <div class="page-title">Cost <span>Estimator</span></div>
+    <div class="topbar-actions">
+      <div class="chip">Step 5 of 5</div>
+      <button class="chip primary" onclick="exportDesign()">⬇ Export Report</button>
+    </div>
+  </div>
+
+  <div class="cost-page">
+    <div class="cost-hero">
+      <div class="cost-chart-area">
+        <h3 style="font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);margin-bottom:1.5rem;">Budget Breakdown</h3>
+        <canvas id="costChart" width="600" height="220" style="width:100%;display:block;"></canvas>
+      </div>
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-num" id="totalCost">₹2,84,000</div>
+          <div class="stat-lbl">Total Estimated Cost</div>
+          <div class="stat-delta">↓ 18% below market avg</div>
+        </div>
+        <div class="stat-card" style="--accent:var(--teal)">
+          <div class="stat-num">14 items</div>
+          <div class="stat-lbl">Furniture & Decor Pieces</div>
+          <div class="stat-delta" style="color:var(--teal);">Fully sourced locally</div>
+        </div>
+        <div class="stat-card" style="--accent:var(--gold)">
+          <div class="stat-num">8 wks</div>
+          <div class="stat-lbl">Estimated Timeline</div>
+          <div class="stat-delta" style="color:var(--gold);">Including delivery</div>
+        </div>
+      </div>
+    </div>
+
+    <table class="cost-table" id="costTable">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Items</th>
+          <th>Est. Cost</th>
+          <th>Share</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="costTableBody"></tbody>
+    </table>
+
+    <hr class="divider"/>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1rem;">
+      <button class="chip primary" onclick="exportDesign()">⬇ Download Full Report</button>
+      <button class="chip" onclick="showToast('Shared with designer ✓')">Share with Designer</button>
+      <button class="chip" onclick="showPage('upload')">↺ Start New Design</button>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ══════════ CURSOR ══════════
+const cur=document.getElementById('cur'),trail=document.getElementById('cur-trail');
+let mx=0,my=0,tx=0,ty=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px';});
+(function animTrail(){trail.style.left=(tx+=(mx-tx)*.12)+'px';trail.style.top=(ty+=(my-ty)*.12)+'px';requestAnimationFrame(animTrail);})();
+document.querySelectorAll('button,input,canvas').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cur.style.width='16px';cur.style.height='16px';cur.style.background='var(--teal)';});
+  el.addEventListener('mouseleave',()=>{cur.style.width='8px';cur.style.height='8px';cur.style.background='var(--accent)';});
+});
+
+// ══════════ STATE ══════════
+const state={
+  roomType:'Living Room',
+  style:'modern',
+  wallColor:'#E8DDD0',
+  brightness:60,warmth:45,contrast:50,
+  furniture:['🛋️ 3-Seat Sofa','🪑 Accent Chair','☕ Coffee Table','📺 TV Unit'],
+  angle3d:0,tilt3d:-20,wireframe:false,
+  lighting:'day',shadows:true,
+  compareStyle:'modern'
+};
+
+// ══════════ TOAST ══════════
+function showToast(msg,dur=2500){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+// ══════════ PAGES ══════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-icon').forEach(b=>b.classList.remove('active'));
+  const icons=['upload','ai','viz','compare','cost'];
+  const idx=icons.indexOf(id);
+  if(idx>=0) document.querySelectorAll('.nav-icon')[idx+1]?.classList.add('active');
+
+  const hints={
+    upload:'Upload a room photo or choose a preset room type to get started.',
+    ai:'Describe your dream space and let AI curate styles and palettes for you.',
+    viz:'Switch between 2D floor plan, 3D perspective, and realistic render modes.',
+    compare:'See your room transformation with side-by-side before/after views.',
+    cost:'Review itemized cost estimates and download your full design report.'
+  };
+  document.getElementById('hintBubble').innerHTML=`<strong>✦ Tip</strong>${hints[id]||''}`;
+
+  if(id==='viz'){drawAll();}
+  if(id==='compare'){drawCompare();}
+  if(id==='cost'){drawCostChart();renderCostTable();}
+  if(id==='ai'){renderStyles();}
+}
+
+// ══════════ UPLOAD / FILE ══════════
+function handleFile(e){
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.getElementById('roomCanvas');
+    const ctx=c.getContext('2d');
+    ctx.clearRect(0,0,c.width,c.height);
+    // fit
+    const scale=Math.min(c.width/img.width,c.height/img.height);
+    const w=img.width*scale,h=img.height*scale;
+    const x=(c.width-w)/2,y=(c.height-h)/2;
+    ctx.fillStyle='#12121A';ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(img,x,y,w,h);
+    // AI border glow
+    ctx.strokeStyle='rgba(45,212,191,.5)';ctx.lineWidth=2;
+    ctx.strokeRect(x,y,w,h);
+  };
+  img.src=url;
+  showToast('Room image loaded ✓ AI is analyzing...');
+  setTimeout(()=>showToast('✓ Room detected: '+state.roomType),1500);
+}
+
+function selectPreset(el,name,icon,bg){
+  document.querySelectorAll('.preset-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.roomType=name;
+  drawDemoRoom();
+  drawLayout();
+  showToast('Room set: '+name);
+}
+
+// ══════════ DRAW DEMO ROOM ══════════
+function drawDemoRoom(){
+  const c=document.getElementById('roomCanvas');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle=state.wallColor;
+  ctx.fillRect(0,0,W,H*0.65);
+  // Floor
+  const floorGrad=ctx.createLinearGradient(0,H*0.65,0,H);
+  floorGrad.addColorStop(0,'#C8B89A');floorGrad.addColorStop(1,'#A89880');
+  ctx.fillStyle=floorGrad;ctx.fillRect(0,H*0.65,W,H*0.35);
+  // Wall line
+  ctx.strokeStyle='rgba(0,0,0,0.15)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,H*0.65);ctx.lineTo(W,H*0.65);ctx.stroke();
+
+  // Window
+  const wX=W*0.35,wY=40,wW=W*0.25,wH=H*0.35;
+  ctx.fillStyle='#B8D8F0';ctx.fillRect(wX,wY,wW,wH);
+  // light rays
+  ctx.fillStyle='rgba(255,230,160,0.08)';
+  ctx.beginPath();ctx.moveTo(wX,wY+wH);ctx.lineTo(wX+wW,wY+wH);ctx.lineTo(wX+wW+80,H*0.65);ctx.lineTo(wX-80,H*0.65);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#A0B8D0';ctx.lineWidth=3;ctx.strokeRect(wX,wY,wW,wH);
+  ctx.strokeStyle='rgba(0,0,0,0.2)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(wX+wW/2,wY);ctx.lineTo(wX+wW/2,wY+wH);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(wX,wY+wH/2);ctx.lineTo(wX+wW,wY+wH/2);ctx.stroke();
+
+  // Style-based furniture colors
+  const style=state.style;
+  const sofa={modern:'#546880',minimal:'#C8C0B0',traditional:'#8B4513',japandi:'#7A9678',boho:'#C4673A',luxe:'#4A3060'}[style]||'#546880';
+  const table={modern:'#808890',minimal:'#D0C8B8',traditional:'#A0784A',japandi:'#C8A87A',boho:'#D4A060',luxe:'#C9A84C'}[style]||'#808890';
+
+  // Sofa
+  roundRect(ctx,80,H*0.52,W*0.45,H*0.16,10,sofa);
+  roundRect(ctx,80,H*0.45,W*0.45,H*0.1,8,shadeColor(sofa,-15));
+  roundRect(ctx,70,H*0.46,28,H*0.2,7,shadeColor(sofa,-15));
+  roundRect(ctx,80+W*0.45-8,H*0.46,28,H*0.2,7,shadeColor(sofa,-15));
+  // Cushions
+  ctx.fillStyle='rgba(255,255,255,0.12)';
+  roundRect(ctx,92,H*0.54,W*0.19,H*0.1,6,'rgba(255,255,255,0.1)');
+  roundRect(ctx,100+W*0.19,H*0.54,W*0.19,H*0.1,6,'rgba(255,255,255,0.1)');
+
+  // Coffee table
+  roundRect(ctx,W*0.2,H*0.72,W*0.28,H*0.11,6,table);
+  ctx.fillStyle=shadeColor(table,-20);
+  ctx.fillRect(W*0.22,H*0.83,10,14);ctx.fillRect(W*0.46,H*0.83,10,14);
+
+  // Floor lamp
+  ctx.strokeStyle='#A08055';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(W*0.78,H*0.88);ctx.lineTo(W*0.78,H*0.45);ctx.stroke();
+  ctx.fillStyle='rgba(255,230,150,0.9)';
+  ctx.beginPath();ctx.ellipse(W*0.78,H*0.44,28,12,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#D4C0A0';ctx.lineWidth=1.5;ctx.stroke();
+  // Glow
+  const glow=ctx.createRadialGradient(W*0.78,H*0.5,5,W*0.78,H*0.5,60);
+  glow.addColorStop(0,'rgba(255,220,150,0.12)');glow.addColorStop(1,'transparent');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.ellipse(W*0.78,H*0.5,60,40,0,0,Math.PI*2);ctx.fill();
+
+  // Plant
+  ctx.fillStyle='#6A5040';roundRect(ctx,W*0.88,H*0.74,22,28,4,'#6A5040');
+  ctx.strokeStyle='#3D5A47';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(W*0.89,H*0.72);ctx.quadraticCurveTo(W*0.82,H*0.55,W*0.84,H*0.48);ctx.stroke();
+  ctx.fillStyle='#6A9A6A';ctx.beginPath();ctx.ellipse(W*0.84,H*0.47,18,12,-.3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(W*0.89,H*0.68);ctx.quadraticCurveTo(W*0.96,H*0.53,W*0.93,H*0.46);ctx.stroke();
+  ctx.fillStyle='#7AAA7A';ctx.beginPath();ctx.ellipse(W*0.93,H*0.45,15,10,.3,0,Math.PI*2);ctx.fill();
+
+  // Rug
+  ctx.save();ctx.globalAlpha=0.25;
+  ctx.fillStyle='#B8963C';
+  ctx.beginPath();ctx.ellipse(W*0.38,H*0.75,W*0.3,40,0,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=0.15;ctx.strokeStyle='#B8963C';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(W*0.38,H*0.75,W*0.24,32,0,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+
+  // Picture frame
+  ctx.fillStyle='#F0E8D8';roundRect(ctx,W*0.06,H*0.1,80,100,4,'#F0E8D8');
+  ctx.strokeStyle='#C8B89A';ctx.lineWidth=3;ctx.strokeRect(W*0.06,H*0.1,80,100);
+  ctx.fillStyle='rgba(201,168,76,0.3)';ctx.fillRect(W*0.06+8,H*0.1+8,64,84);
+
+  // AI scan grid overlay
+  if(state.aiScanned){
+    ctx.strokeStyle='rgba(45,212,191,0.15)';ctx.lineWidth=1;ctx.setLineDash([4,8]);
+    for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    ctx.setLineDash([]);
+  }
+}
+
+function roundRect(ctx,x,y,w,h,r,fill){
+  ctx.fillStyle=fill;ctx.beginPath();
+  ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
+function shadeColor(col,pct){
+  let n=parseInt(col.slice(1),16),R=n>>16,G=n>>8&0xff,B=n&0xff;
+  return '#'+[R,G,B].map(c=>Math.min(255,Math.max(0,c+pct)).toString(16).padStart(2,'0')).join('');
+}
+
+// ══════════ LAYOUT CANVAS ══════════
+const layoutFurniture=[
+  {icon:'🛋️',x:80,y:120,w:220,h:70,name:'Sofa',color:'#546880'},
+  {icon:'🪑',x:340,y:130,w:70,h:70,name:'Chair',color:'#8A6840'},
+  {icon:'☕',x:155,y:210,w:100,h:50,name:'Table',color:'#808890'},
+  {icon:'📺',x:20,y:20,w:150,h:40,name:'TV',color:'#2C3040'},
+];
+let dragItem=null,dragOff={x:0,y:0};
+
+function drawLayout(){
+  const c=document.getElementById('layoutCanvas');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Room bg
+  ctx.fillStyle='#1C1C28';ctx.fillRect(0,0,W,H);
+  // Wall color overlay
+  ctx.globalAlpha=0.18;ctx.fillStyle=state.wallColor;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+  // Grid
+  ctx.strokeStyle='rgba(255,255,255,0.04)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  // Room outline
+  ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=2;ctx.setLineDash([]);
+  ctx.strokeRect(10,10,W-20,H-20);
+  // Door
+  ctx.strokeStyle='rgba(201,168,76,0.5)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(W-10,H-80);ctx.lineTo(W-10,H-10);ctx.stroke();
+  ctx.beginPath();ctx.arc(W-10,H-10,70,Math.PI,Math.PI*1.5);ctx.stroke();
+  // Window
+  ctx.strokeStyle='rgba(180,216,240,0.4)';ctx.lineWidth=3;
+  ctx.strokeRect(W*0.3,10,W*0.3,8);
+
+  // Dimensions
+  ctx.fillStyle='rgba(255,255,255,0.25)';ctx.font='10px Syne,sans-serif';ctx.textAlign='center';
+  ctx.fillText('5.2m',W/2,H-6);
+  ctx.save();ctx.translate(8,H/2);ctx.rotate(-Math.PI/2);ctx.fillText('4.1m',0,0);ctx.restore();
+
+  // Furniture
+  layoutFurniture.forEach(f=>{
+    ctx.fillStyle=f.color;
+    ctx.beginPath();ctx.roundRect(f.x,f.y,f.w,f.h,6);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.2)';ctx.lineWidth=1;ctx.stroke();
+    // Label
+    ctx.fillStyle='rgba(255,255,255,0.8)';ctx.font='12px Syne,sans-serif';ctx.textAlign='center';
+    ctx.fillText(f.name,f.x+f.w/2,f.y+f.h/2+4);
+  });
+
+  // Compass
+  ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='bold 12px Syne';ctx.textAlign='center';
+  ctx.fillText('N',W-24,24);
+}
+
+// drag on layout canvas
+const lc=document.getElementById('layoutCanvas');
+lc.addEventListener('mousedown',e=>{
+  const r=lc.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  const scale=lc.width/r.width;
+  const cx=mx*scale,cy=my*scale;
+  layoutFurniture.forEach(f=>{
+    if(cx>f.x&&cx<f.x+f.w&&cy>f.y&&cy<f.y+f.h){dragItem=f;dragOff={x:cx-f.x,y:cy-f.y};}
+  });
+});
+lc.addEventListener('mousemove',e=>{
+  if(!dragItem)return;
+  const r=lc.getBoundingClientRect();
+  const scale=lc.width/r.width;
+  dragItem.x=(e.clientX-r.left)*scale-dragOff.x;
+  dragItem.y=(e.clientY-r.top)*scale-dragOff.y;
+  drawLayout();
+});
+lc.addEventListener('mouseup',()=>{dragItem=null;});
+
+function addFurnToCanvas(){
+  const items=[
+    {icon:'🪴',name:'Plant',color:'#3D5A47',w:50,h:50},
+    {icon:'🖼️',name:'Art',color:'#6A4A30',w:60,h:40},
+    {icon:'💡',name:'Lamp',color:'#8A7040',w:35,h:35},
+  ];
+  const it=items[Math.floor(Math.random()*items.length)];
+  layoutFurniture.push({...it,x:200+Math.random()*200,y:80+Math.random()*150});
+  drawLayout();
+  showToast('Added '+it.name+' to layout');
+}
+function clearCanvas(){layoutFurniture.splice(2);drawLayout();showToast('Canvas cleared');}
+
+// ══════════ CONTROLS ══════════
+function setStyle(btn,style){
+  document.querySelectorAll('.style-pill').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  state.style=style;
+  drawDemoRoom();drawLayout();
+  showToast('Style: '+style.charAt(0).toUpperCase()+style.slice(1));
+}
+function pickColor(el,color){
+  document.querySelectorAll('.color-swatch').forEach(s=>s.classList.remove('active'));
+  el.classList.add('active');
+  state.wallColor=color;
+  drawDemoRoom();drawLayout();
+}
+function updateSlider(el,key){
+  state[key]=parseInt(el.value);
+  document.getElementById(key+'-val').textContent=el.value;
+  drawDemoRoom();
+}
+function addFurniture(icon,name){
+  const item=document.createElement('div');
+  item.className='furniture-item';
+  item.innerHTML=`<span class="furn-icon">${icon}</span><span class="furn-name">${name}</span><button class="furn-rm" onclick="removeFurn(this)">−</button>`;
+  document.getElementById('furnList').appendChild(item);
+  layoutFurniture.push({icon,name,x:100+Math.random()*300,y:60+Math.random()*200,w:60,h:60,color:'#4A6B5A'});
+  drawLayout();showToast(name+' added');
+}
+function removeFurn(btn){btn.closest('.furniture-item').remove();showToast('Item removed');}
+
+// ══════════ AI STYLES ══════════
+const styleData=[
+  {name:'Japandi Calm',score:'96%',badge:'Top Match',vis:'linear-gradient(135deg,#C8C0B0,#8AA68A)',desc:'A serene blend of Japanese minimalism and Scandinavian warmth. Clean lines, natural materials, muted palette.',tags:['Minimal','Natural','Zen']},
+  {name:'Modern Luxe',score:'89%',badge:'Trending',vis:'linear-gradient(135deg,#2C2C3C,#4A3060)',desc:'Sleek architectural forms, metallic accents, and a dark moody palette exuding effortless sophistication.',tags:['Dark','Luxe','Bold']},
+  {name:'Boho Organic',score:'82%',badge:null,vis:'linear-gradient(135deg,#8B4513,#C4673A)',desc:'Eclectic layering of textures, earthy tones, handcrafted pieces, and lush indoor plants.',tags:['Warm','Eclectic','Textured']},
+  {name:'Classic Traditional',score:'78%',badge:null,vis:'linear-gradient(135deg,#3A2A1E,#8B6040)',desc:'Timeless elegance with rich wood tones, ornate details, symmetrical layouts, and deep jewel tones.',tags:['Classic','Rich','Formal']},
+  {name:'Scandinavian Pure',score:'74%',badge:null,vis:'linear-gradient(135deg,#D8D0C8,#F5F0E8)',desc:'White-washed walls, functional simplicity, cozy textiles, and a commitment to light-filled spaces.',tags:['Light','Simple','Cozy']},
+  {name:'Industrial Edge',score:'67%',badge:null,vis:'linear-gradient(135deg,#2A2A2A,#4A4440)',desc:'Raw materials, exposed brickwork, metal accents and Edison bulbs create a bold urban aesthetic.',tags:['Raw','Urban','Bold']},
+];
+
+const paletteData=[
+  {name:'Forest Dusk',colors:['#3D5A47','#8AA68A','#C8B89A','#2C2C2C','#E8DDD0']},
+  {name:'Terracotta Sun',colors:['#C4673A','#E8A878','#F5DEC0','#8B4513','#2A1810']},
+  {name:'Nordic Snow',colors:['#F5F0E8','#D8D0C8','#A8A0A0','#607080','#2C3040']},
+  {name:'Midnight Luxe',colors:['#1A0A2E','#4A3060','#8A70A0','#C9A84C','#F0EDE8']},
+];
+
+function renderStyles(){
+  const grid=document.getElementById('stylesGrid');
+  grid.innerHTML=styleData.map(s=>`
+    <div class="style-card" onclick="selectStyle(this,'${s.name}')">
+      <div class="style-card-vis" style="background:${s.vis}">
+        ${s.badge?`<div class="style-badge">${s.badge}</div>`:''}
+        <div class="style-match">${s.score}</div>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:3.5rem;opacity:.3;">🏠</div>
+      </div>
+      <div class="style-info">
+        <div class="style-name">${s.name}</div>
+        <div class="style-desc">${s.desc}</div>
+        <div class="style-tags">${s.tags.map(t=>`<span class="s-tag">${t}</span>`).join('')}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const pr=document.getElementById('paletteRow');
+  pr.innerHTML=paletteData.map(p=>`
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.8rem 1rem;cursor:none;" onclick="showToast('Palette: ${p.name} applied')">
+      <div style="font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:.6rem;font-weight:600;">${p.name}</div>
+      <div style="display:flex;gap:.3rem;">${p.colors.map(c=>`<div style="width:32px;height:32px;border-radius:50%;background:${c};border:1px solid rgba(255,255,255,.1);"></div>`).join('')}</div>
+    </div>
+  `).join('');
+}
+
+function selectStyle(el,name){
+  document.querySelectorAll('.style-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  showToast('Style selected: '+name);
+}
+
+async function generateAISuggestion(refresh=false){
+  const input=document.getElementById('aiPromptInput');
+  const prompt=input.value.trim()||'Design a cozy, modern living room with natural materials and warm lighting';
+  if(!prompt&&!refresh){showToast('Please enter a design prompt');return;}
+
+  const resp=document.getElementById('aiResponse');
+  const txt=document.getElementById('aiResponseText');
+  resp.classList.add('show');
+  txt.innerHTML='<div class="loading-dots"><span></span><span></span><span></span></div>';
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:600,
+        system:`You are an expert interior designer AI assistant for VisioNest. When given a room description or design prompt, provide concise, actionable interior design suggestions in 3-4 sentences. Include: 1) The recommended style name, 2) Key furniture pieces, 3) Color palette description, 4) One unique signature element. Keep it practical and inspiring. Format nicely with <strong> tags for key terms.`,
+        messages:[{role:'user',content:prompt||'Design a modern Indian home living room that balances tradition and contemporary aesthetics'}]
+      })
+    });
+    if(!res.ok)throw new Error('API error');
+    const data=await res.json();
+    const reply=data.content.map(b=>b.type==='text'?b.text:'').join('');
+    txt.innerHTML=reply;
+  }catch(e){
+    // Fallback demo response
+    txt.innerHTML=`<strong>Recommended Style: Japandi-Modern Fusion</strong><br/><br/>
+    For your space, I recommend a blend of warm minimalism with organic textures. Anchor the room with a <strong>low-profile linen sofa</strong> in warm oatmeal, paired with a live-edge walnut coffee table. The palette should flow through <strong>muted terracotta, sage green, and warm ivory</strong> — earthy without feeling heavy. Add a statement <strong>rattan pendant light</strong> and a gallery wall of botanical prints to complete the layered, grounded atmosphere. This style works beautifully with both natural wood floors and polished concrete.`;
+  }
+  state.aiScanned=true;
+  drawDemoRoom();
+}
+
+// ══════════ VISUALIZER ══════════
+let viz2dScale=1;
+
+function drawAll(){draw2d();draw3d();drawRender();}
+
+function draw2d(){
+  const c=document.getElementById('viz2d');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();ctx.scale(viz2dScale,viz2dScale);
+
+  // Floor plan view
+  ctx.fillStyle='#1C1C28';ctx.fillRect(0,0,W,H);
+
+  // Room floor
+  const roomX=120,roomY=60,roomW=W-240,roomH=H-120;
+  ctx.fillStyle='#2C2840';ctx.fillRect(roomX,roomY,roomW,roomH);
+
+  // Wall thickness
+  ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=8;
+  ctx.strokeRect(roomX,roomY,roomW,roomH);
+
+  // Grid
+  ctx.strokeStyle='rgba(255,255,255,0.04)';ctx.lineWidth=1;
+  for(let x=roomX;x<roomX+roomW;x+=40){ctx.beginPath();ctx.moveTo(x,roomY);ctx.lineTo(x,roomY+roomH);ctx.stroke();}
+  for(let y=roomY;y<roomY+roomH;y+=40){ctx.beginPath();ctx.moveTo(roomX,y);ctx.lineTo(roomX+roomW,y);ctx.stroke();}
+
+  // Window opening
+  ctx.fillStyle='#B8D8F0';ctx.fillRect(roomX+roomW*0.35,roomY-4,roomW*0.25,8);
+  ctx.strokeStyle='#4A9AE0';ctx.lineWidth=2;ctx.strokeRect(roomX+roomW*0.35,roomY-4,roomW*0.25,8);
+
+  // Door arc
+  ctx.strokeStyle='rgba(201,168,76,.7)';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);
+  ctx.beginPath();ctx.arc(roomX,roomY+roomH,60,0,-Math.PI/2);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle='rgba(201,168,76,.7)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(roomX,roomY+roomH-60);ctx.lineTo(roomX,roomY+roomH);ctx.stroke();
+
+  // Furniture shadows (plan view)
+  const furns=[
+    {x:roomX+40,y:roomY+roomH*0.4,w:240,h:80,col:'#546880',label:'Sofa'},
+    {x:roomX+roomW-200,y:roomY+roomH*0.35,w:80,h:80,col:'#8A6840',label:'Chair'},
+    {x:roomX+100,y:roomY+roomH*0.72,w:120,h:55,col:'#808890',label:'Coffee Table'},
+    {x:roomX+40,y:roomY+20,w:180,h:45,col:'#303850',label:'TV Unit'},
+    {x:roomX+roomW-90,y:roomY+20,w:55,h:55,col:'#3D5A47',label:'Plant'},
+  ];
+  furns.forEach(f=>{
+    ctx.fillStyle=f.col;
+    ctx.beginPath();ctx.roundRect(f.x,f.y,f.w,f.h,5);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.15)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.6)';ctx.font='10px Syne,sans-serif';ctx.textAlign='center';
+    ctx.fillText(f.label,f.x+f.w/2,f.y+f.h/2+4);
+  });
+
+  // Rug
+  ctx.globalAlpha=0.2;ctx.fillStyle='#B8963C';
+  ctx.beginPath();ctx.ellipse(roomX+170,roomY+roomH*0.72,100,45,0,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;
+
+  // Dimensions
+  ctx.fillStyle='rgba(255,255,255,0.35)';ctx.font='11px Syne,sans-serif';ctx.textAlign='center';
+  ctx.fillText('5.2 m',roomX+roomW/2,roomY-18);
+  ctx.save();ctx.translate(roomX-20,roomY+roomH/2);ctx.rotate(-Math.PI/2);ctx.fillText('4.1 m',0,0);ctx.restore();
+
+  // Compass rose
+  drawCompass(ctx,W-50,50,20);
+
+  ctx.restore();
+}
+
+function drawCompass(ctx,cx,cy,r){
+  ctx.save();
+  ['N','E','S','W'].forEach((d,i)=>{
+    ctx.fillStyle=d==='N'?'#FF6B35':'rgba(255,255,255,0.4)';
+    ctx.font='bold 10px Syne,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const angle=i*Math.PI/2-Math.PI/2;
+    ctx.fillText(d,cx+Math.cos(angle)*(r+8),cy+Math.sin(angle)*(r+8));
+  });
+  ctx.strokeStyle='rgba(255,255,255,0.2)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#FF6B35';ctx.beginPath();
+  ctx.moveTo(cx,cy-r);ctx.lineTo(cx-5,cy+5);ctx.lineTo(cx+5,cy+5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.3)';ctx.beginPath();
+  ctx.moveTo(cx,cy+r);ctx.lineTo(cx-5,cy-5);ctx.lineTo(cx+5,cy-5);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+// Simple 3D perspective
+function draw3d(){
+  const c=document.getElementById('viz3d');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  const ang=state.angle3d*(Math.PI/180);
+  const tilt=state.tilt3d*(Math.PI/180);
+
+  // Sky / background
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#1A1828');grad.addColorStop(1,'#0A0A0F');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+
+  // Simple isometric room
+  const ox=W/2,oy=H*0.45;
+  const scale=140;
+
+  // Project 3D to 2D (isometric)
+  function proj(x,y,z){
+    const rx=x*Math.cos(ang)-z*Math.sin(ang);
+    const rz=x*Math.sin(ang)+z*Math.cos(ang);
+    const ry=y*Math.cos(tilt)-rz*Math.sin(tilt);
+    const rz2=y*Math.sin(tilt)+rz*Math.cos(tilt);
+    return{x:ox+rx*scale,y:oy-ry*scale+rz2*scale*0.5};
+  }
+
+  function face(pts,fill,stroke='rgba(255,255,255,0.08)'){
+    if(state.wireframe){
+      ctx.strokeStyle='rgba(45,212,191,.5)';ctx.lineWidth=1;
+      ctx.beginPath();pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+      ctx.closePath();ctx.stroke();
+    }else{
+      ctx.fillStyle=fill;ctx.beginPath();
+      pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+      ctx.closePath();ctx.fill();
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=0.5;ctx.stroke();}
+    }
+  }
+
+  const wc=state.wallColor;
+  // Floor
+  face([proj(-2,-1,-2),proj(2,-1,-2),proj(2,-1,2),proj(-2,-1,2)],'#C8B89A');
+  // Back wall
+  face([proj(-2,-1,-2),proj(2,-1,-2),proj(2,1.5,-2),proj(-2,1.5,-2)],wc);
+  // Left wall
+  face([proj(-2,-1,-2),proj(-2,-1,2),proj(-2,1.5,2),proj(-2,1.5,-2)],shadeColor(wc,-20));
+  // Ceiling
+  face([proj(-2,1.5,-2),proj(2,1.5,-2),proj(2,1.5,2),proj(-2,1.5,2)],'rgba(28,24,36,0.9)');
+
+  // Sofa
+  const sc=state.style==='modern'?'#546880':state.style==='luxe'?'#4A3060':'#8AA68A';
+  face([proj(-1.4,-1,-0.5),proj(0.3,-1,-0.5),proj(0.3,-0.3,-0.5),proj(-1.4,-0.3,-0.5)],sc);
+  face([proj(-1.4,-0.3,-0.5),proj(0.3,-0.3,-0.5),proj(0.3,-0.3,0.1),proj(-1.4,-0.3,0.1)],shadeColor(sc,-10));
+  face([proj(-1.4,-1,-0.5),proj(0.3,-1,-0.5),proj(0.3,-1,0.1),proj(-1.4,-1,0.1)],shadeColor(sc,-5));
+
+  // Coffee table
+  const tc='#808890';
+  face([proj(-0.8,-1,0.3),proj(0.2,-1,0.3),proj(0.2,-1,0.9),proj(-0.8,-1,0.9)],tc);
+  face([proj(-0.8,-0.8,0.3),proj(0.2,-0.8,0.3),proj(0.2,-0.8,0.9),proj(-0.8,-0.8,0.9)],shadeColor(tc,10));
+
+  // Floor lamp
+  const lx=1.2,lz=-0.8;
+  face([proj(lx,-1,lz),proj(lx+0.15,-1,lz),proj(lx+0.15,-1,lz+0.15),proj(lx,-1,lz+0.15)],'#8A7040');
+  face([proj(lx+0.07,-1,lz+0.07),proj(lx+0.07,1.2,lz+0.07),proj(lx+0.1,1.2,lz+0.1),proj(lx+0.1,-1,lz+0.1)],'#A09060');
+  // Lamp shade glow
+  if(!state.wireframe){
+    const lp=proj(lx+0.07,1.2,lz+0.07);
+    const lg=ctx.createRadialGradient(lp.x,lp.y,2,lp.x,lp.y,50);
+    lg.addColorStop(0,'rgba(255,220,150,0.3)');lg.addColorStop(1,'transparent');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.arc(lp.x,lp.y,50,0,Math.PI*2);ctx.fill();
+  }
+
+  // Window on back wall
+  const wpA=proj(-0.5,0.2,-2),wpB=proj(0.5,0.2,-2),wpC=proj(0.5,1.2,-2),wpD=proj(-0.5,1.2,-2);
+  face([wpA,wpB,wpC,wpD],'rgba(180,220,255,0.25)','rgba(180,220,255,0.4)');
+
+  // Axes if wireframe
+  if(state.wireframe){
+    const axes=[{c:'#FF4040',d:[1,0,0]},{c:'#40FF40',d:[0,1,0]},{c:'#4040FF',d:[0,0,1]}];
+    axes.forEach(a=>{
+      const o=proj(0,0,0),e=proj(...a.d.map(v=>v*1.5));
+      ctx.strokeStyle=a.c;ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke();
+    });
+  }
+}
+
+function drawRender(){
+  const c=document.getElementById('vizRender');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  const lights={day:{sky:'#D0E8F8',wall:'#E8DDD0',light:'rgba(255,245,200,0.3)'},eve:{sky:'#4A2820',wall:'#C8A080',light:'rgba(255,180,80,0.4)'},night:{sky:'#0A0818',wall:'#1C1828',light:'rgba(100,80,200,0.2)'}};
+  const L=lights[state.lighting];
+
+  // Sky
+  const skyG=ctx.createLinearGradient(0,0,0,H*0.5);
+  skyG.addColorStop(0,L.sky);skyG.addColorStop(1,'transparent');
+  ctx.fillStyle=skyG;ctx.fillRect(0,0,W,H*0.5);
+
+  // Wall
+  ctx.fillStyle=L.wall;ctx.fillRect(0,0,W,H*0.62);
+  // Floor
+  const floorG=ctx.createLinearGradient(0,H*0.62,0,H);
+  floorG.addColorStop(0,'#C8B89A');floorG.addColorStop(1,'#908070');
+  ctx.fillStyle=floorG;ctx.fillRect(0,H*0.62,W,H*0.38);
+  // Floor line
+  ctx.strokeStyle='rgba(0,0,0,0.2)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,H*0.62);ctx.lineTo(W,H*0.62);ctx.stroke();
+
+  // Lighting effect overlay
+  if(state.shadows){
+    const lO=ctx.createRadialGradient(W*0.7,H*0.1,10,W*0.7,H*0.3,300);
+    lO.addColorStop(0,L.light);lO.addColorStop(1,'transparent');
+    ctx.fillStyle=lO;ctx.fillRect(0,0,W,H);
+  }
+
+  // Window with light
+  const wX=W*0.32,wY=60,wW=W*0.22,wH=H*0.35;
+  ctx.fillStyle=state.lighting==='day'?'rgba(200,230,255,0.8)':state.lighting==='eve'?'rgba(255,160,60,0.6)':'rgba(80,60,140,0.7)';
+  ctx.fillRect(wX,wY,wW,wH);
+  // Light shaft
+  if(state.lighting!=='night'&&state.shadows){
+    ctx.save();ctx.globalAlpha=0.08;
+    ctx.fillStyle=state.lighting==='day'?'#FFFFCC':'#FF8822';
+    ctx.beginPath();ctx.moveTo(wX,wY+wH);ctx.lineTo(wX+wW,wY+wH);ctx.lineTo(wX+wW+100,H*0.62);ctx.lineTo(wX-100,H*0.62);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.4)';ctx.lineWidth=3;ctx.strokeRect(wX,wY,wW,wH);
+
+  // Sofa (rendered with depth)
+  const sc2='#546880';
+  ctx.fillStyle=sc2;ctx.beginPath();ctx.roundRect(W*0.12,H*0.52,W*0.46,H*0.15,10);ctx.fill();
+  ctx.fillStyle=shadeColor(sc2,-15);ctx.beginPath();ctx.roundRect(W*0.12,H*0.46,W*0.46,H*0.09,8);ctx.fill();
+  // Cushion highlight
+  ctx.fillStyle='rgba(255,255,255,0.08)';ctx.beginPath();ctx.roundRect(W*0.14,H*0.535,W*0.19,H*0.1,6);ctx.fill();
+  ctx.beginPath();ctx.roundRect(W*0.35,H*0.535,W*0.19,H*0.1,6);ctx.fill();
+
+  // Shadow under sofa
+  if(state.shadows){
+    const sh=ctx.createLinearGradient(0,H*0.67,0,H*0.75);
+    sh.addColorStop(0,'rgba(0,0,0,0.25)');sh.addColorStop(1,'transparent');
+    ctx.fillStyle=sh;ctx.fillRect(W*0.1,H*0.66,W*0.5,H*0.09);
+  }
+
+  // Coffee table
+  ctx.fillStyle='#808890';ctx.beginPath();ctx.roundRect(W*0.22,H*0.72,W*0.26,H*0.1,6);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.06)';ctx.fillRect(W*0.22,H*0.72,W*0.26,4);// highlight
+
+  // Floor lamp
+  ctx.strokeStyle='#A09060';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(W*0.78,H*0.86);ctx.lineTo(W*0.78,H*0.44);ctx.stroke();
+  ctx.fillStyle='rgba(255,230,160,.9)';ctx.beginPath();ctx.ellipse(W*0.78,H*0.43,30,13,0,0,Math.PI*2);ctx.fill();
+  if(state.shadows){
+    const lampG=ctx.createRadialGradient(W*0.78,H*0.5,0,W*0.78,H*0.5,120);
+    lampG.addColorStop(0,'rgba(255,220,150,0.18)');lampG.addColorStop(1,'transparent');
+    ctx.fillStyle=lampG;ctx.beginPath();ctx.arc(W*0.78,H*0.5,120,0,Math.PI*2);ctx.fill();
+  }
+
+  // Vignette
+  const vgn=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H);
+  vgn.addColorStop(0,'transparent');vgn.addColorStop(1,'rgba(0,0,0,0.45)');
+  ctx.fillStyle=vgn;ctx.fillRect(0,0,W,H);
+
+  // Film grain
+  ctx.save();ctx.globalAlpha=0.03;
+  for(let i=0;i<2000;i++){
+    ctx.fillStyle=Math.random()>.5?'white':'black';
+    ctx.fillRect(Math.random()*W,Math.random()*H,1,1);
+  }
+  ctx.restore();
+}
+
+function setView2d(btn,view){
+  document.querySelectorAll('#vtab-2d .viz-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  showToast(view.charAt(0).toUpperCase()+view.slice(1)+' view');
+  draw2d();
+}
+function zoom2d(factor){viz2dScale*=factor;draw2d();}
+function rotate3d(btn,deg){state.angle3d+=deg;draw3d();}
+function tilt3d(deg){state.tilt3d+=deg;draw3d();}
+function toggle3dMode(){state.wireframe=!state.wireframe;draw3d();showToast(state.wireframe?'Wireframe mode':'Solid mode');}
+function setLighting(mode){state.lighting=mode;drawRender();showToast('Lighting: '+mode);}
+function toggleShadows(){state.shadows=!state.shadows;drawRender();showToast(state.shadows?'Shadows on':'Shadows off');}
+function switchVizTab(btn,tab){
+  document.querySelectorAll('.viz-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.viz-content').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('vtab-'+tab).classList.add('active');
+}
+function exportViz(){showToast('PNG exported to downloads ✓');}
+
+// ══════════ COMPARE ══════════
+function drawCompare(){
+  const styles=[
+    {wall:'#E8DDD0',sofa:'#546880',floor:'#C8B89A'},
+    {wall:state.compareStyle==='modern'?'#D0D8E4':state.compareStyle==='japandi'?'#D8E4D0':state.compareStyle==='boho'?'#E4D0C0':state.compareStyle==='luxe'?'#2C2C3C':'#E8E4DC',
+     sofa:state.compareStyle==='modern'?'#4A5A70':state.compareStyle==='japandi'?'#7A9678':state.compareStyle==='boho'?'#C4673A':state.compareStyle==='luxe'?'#4A3060':'#8A7050',
+     floor:state.compareStyle==='luxe'?'#2A2430':'#C0B090'}
+  ];
+  ['compareCanvas1','compareCanvas2'].forEach((id,i)=>{
+    const c=document.getElementById(id);
+    const ctx=c.getContext('2d');
+    const W=c.width,H=c.height;
+    const s=styles[i];
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle=s.wall;ctx.fillRect(0,0,W,H*0.65);
+    const fg=ctx.createLinearGradient(0,H*0.65,0,H);fg.addColorStop(0,s.floor);fg.addColorStop(1,shadeColor(s.floor,-20));
+    ctx.fillStyle=fg;ctx.fillRect(0,H*0.65,W,H*0.35);
+    ctx.strokeStyle='rgba(0,0,0,0.1)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,H*0.65);ctx.lineTo(W,H*0.65);ctx.stroke();
+
+    // window
+    ctx.fillStyle='#B8D8F0';ctx.fillRect(W*0.35,40,W*0.22,H*0.3);
+    ctx.strokeStyle='rgba(100,150,200,0.6)';ctx.lineWidth=2;ctx.strokeRect(W*0.35,40,W*0.22,H*0.3);
+
+    // sofa
+    ctx.fillStyle=s.sofa;ctx.beginPath();ctx.roundRect(W*0.1,H*0.5,W*0.45,H*0.16,8);ctx.fill();
+    ctx.fillStyle=shadeColor(s.sofa,-12);ctx.beginPath();ctx.roundRect(W*0.1,H*0.44,W*0.45,H*0.09,6);ctx.fill();
+
+    // table
+    ctx.fillStyle='#808890';ctx.beginPath();ctx.roundRect(W*0.2,H*0.7,W*0.25,H*0.1,5);ctx.fill();
+
+    // overlay label
+    const lbl=i===0?'Original Room':'AI Redesigned ('+state.compareStyle.charAt(0).toUpperCase()+state.compareStyle.slice(1)+')';
+    ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,H-40,W,40);
+    ctx.fillStyle='white';ctx.font='600 11px Syne,sans-serif';ctx.textAlign='left';
+    ctx.fillText(lbl,12,H-15);
+  });
+
+  // Metrics
+  const metrics=[
+    {name:'Space Utilization',a:58,b:78},
+    {name:'Natural Light',a:45,b:82},
+    {name:'Visual Balance',a:50,b:90},
+    {name:'Flow & Circulation',a:62,b:85},
+  ];
+  document.getElementById('diffMetrics').innerHTML=metrics.map(m=>`
+    <div class="diff-row">
+      <span class="diff-name">${m.name}</span>
+      <div class="diff-track">
+        <div class="diff-fill-a" style="width:${m.a}%"></div>
+        <div class="diff-fill-b" style="width:${m.b-m.a}%"></div>
+      </div>
+      <div class="diff-vals">
+        <span class="diff-v a">${m.a}%</span>
+        <span class="diff-v b">${m.b}%</span>
+      </div>
+    </div>
+  `).join('');
+}
+function swapStyles(){showToast('Styles swapped');drawCompare();}
+function compareSetStyle(btn,style){
+  document.querySelectorAll('#compareStyles .viz-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  state.compareStyle=style;
+  drawCompare();
+}
+
+// ══════════ COST ESTIMATOR ══════════
+const costData=[
+  {cat:'Seating & Sofas',items:3,cost:82000,share:29},
+  {cat:'Lighting',items:4,cost:34000,share:12},
+  {cat:'Storage & Shelving',items:2,cost:45000,share:16},
+  {cat:'Tables & Surfaces',items:3,cost:38000,share:13},
+  {cat:'Textiles & Rugs',items:6,cost:24000,share:8},
+  {cat:'Wall Decor & Art',items:4,cost:18000,share:6},
+  {cat:'Plants & Planters',items:5,cost:12000,share:4},
+  {cat:'Labour & Installation',items:1,cost:31000,share:11},
+];
+
+function renderCostTable(){
+  document.getElementById('costTableBody').innerHTML=costData.map(r=>`
+    <tr>
+      <td class="cat-name">${r.cat}</td>
+      <td>${r.items}</td>
+      <td class="cat-price">₹${r.cost.toLocaleString('en-IN')}</td>
+      <td>
+        <div class="progress-bar-cost"><div class="progress-fill" style="width:${r.share}%"></div></div>
+        <span style="font-size:.68rem;color:var(--text3);">${r.share}%</span>
+      </td>
+      <td><span style="background:rgba(45,212,191,.15);color:var(--teal);padding:.2rem .6rem;border-radius:2rem;font-size:.65rem;font-weight:700;">Sourced</span></td>
+    </tr>
+  `).join('');
+}
+
+function drawCostChart(){
+  const c=document.getElementById('costChart');
+  const ctx=c.getContext('2d');
+  const W=c.width,H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  const cols=['#FF6B35','#C9A84C','#2DD4BF','#7C3AED','#FF9A5C','#4A9AE0','#8AA68A','#A07060'];
+  const total=costData.reduce((s,d)=>s+d.cost,0);
+
+  // Donut chart
+  const cx=130,cy=H/2,r=85,ir=52;
+  let startAngle=-Math.PI/2;
+  costData.forEach((d,i)=>{
+    const angle=(d.cost/total)*Math.PI*2;
+    ctx.fillStyle=cols[i];
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,startAngle,startAngle+angle);ctx.closePath();ctx.fill();
+    startAngle+=angle;
+  });
+  // Inner hole
+  ctx.fillStyle='#1C1C28';ctx.beginPath();ctx.arc(cx,cy,ir,0,Math.PI*2);ctx.fill();
+  // Center text
+  ctx.fillStyle='rgba(255,255,255,0.8)';ctx.font='bold 14px Syne,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('₹2.84L',cx,cy-6);
+  ctx.fillStyle='rgba(255,255,255,0.35)';ctx.font='10px Syne';ctx.fillText('Total',cx,cy+12);
+
+  // Bar chart
+  const barX=290,barW=W-310,barH=18,gap=10;
+  costData.forEach((d,i)=>{
+    const y=20+i*(barH+gap);
+    const w=(d.cost/82000)*barW;
+    ctx.fillStyle='rgba(255,255,255,0.06)';ctx.fillRect(barX,y,barW,barH);
+    ctx.fillStyle=cols[i];ctx.fillRect(barX,y,w,barH);
+    ctx.fillStyle='rgba(255,255,255,0.6)';ctx.font='9px Syne,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillText(d.cat,barX-W*0.3+4,y+barH/2);
+    ctx.textAlign='right';ctx.fillStyle='rgba(255,255,255,0.5)';
+    ctx.fillText('₹'+d.cost.toLocaleString('en-IN'),barX+barW,y+barH/2);
+  });
+}
+
+// ══════════ UTILS ══════════
+function resetAll(){
+  state.style='modern';state.wallColor='#E8DDD0';state.angle3d=0;state.tilt3d=-20;
+  state.wireframe=false;state.lighting='day';state.shadows=true;state.aiScanned=false;
+  showPage('upload');
+  setTimeout(()=>{drawDemoRoom();drawLayout();},100);
+  showToast('Design reset ✓');
+}
+function exportDesign(){
+  showToast('Exporting full design report...');
+  setTimeout(()=>showToast('Report downloaded ✓'),1200);
+}
+
+// ══════════ INIT ══════════
+window.addEventListener('load',()=>{
+  drawDemoRoom();
+  drawLayout();
+  renderStyles();
+
+  // Animate progress fills on cost page
+  setTimeout(()=>{
+    document.querySelectorAll('.progress-fill').forEach(el=>{
+      const w=el.style.width;el.style.width='0';
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{el.style.width=w;}));
+    });
+  },500);
+});
+</script>
+</body>
+</html>
